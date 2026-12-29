@@ -1,0 +1,76 @@
+import { lanes } from './types.ts'
+import type { Project, Feedback, Preferences, Health, Issue } from './types.ts'
+
+export const key = (s:string) => s.normalize('NFKC').toLowerCase().replace(/[\s·、_-]/g,'')
+export function rank(pool:Project[], prefs:Preferences, votes:Feedback[], history:Issue[], checks:Record<string,Health>={}) {
+  const priorities = new Map(prefs.directions.map(d=>[d.keyword,d.priority]))
+  const blocked = new Set(history.slice(0,14).flatMap(i=>i.items.map(p=>p.repo.toLowerCase())))
+  const signals = new Map<string,number>()
+  for(const f of votes) {
+    if(f.vote==='less') blocked.add(f.repo.toLowerCase())
+    const k=key(f.topic)
+    signals.set(k,(signals.get(k)||0)+(f.vote==='useful'?9:-23))
+  }
+  const ranked = pool.flatMap(p=>{
+    const priority=priorities.get(p.keyword)
+    const check=checks[p.repo]?.status
+    if(!priority || priority==='暂停' || blocked.has(p.repo.toLowerCase()) ||
+       (check && check!=='正常' && check!=='久未更新')) return []
+    const signal=Math.max(-38,Math.min(15,signals.get(key(p.topic))||0))
+    const relevance=p.lane==='focus'?52:p.lane==='workflow'?32:12
+    const quality=Math.min(6,Math.log10(1+p.stars)*1.5)
+    const score=relevance+(priority==='优先'?12:0)+signal+quality-((p.stale||check==='久未更新')?25:0)
+    return [{p,score}]
+  }).sort((a,b)=>b.score-a.score)
+  // Reserve a place in the shortlist for each search. Bound the exact search to C(18,5).
+  const shortlist: typeof ranked=[]
+  const repos=new Set<string>(), topics=new Set<string>()
+  function take(r:typeof ranked[number]) {
+    const repo=r.p.repo.toLowerCase(), t=key(r.p.topic)
+    if(shortlist.length>=18 || repos.has(repo) || topics.has(t))return
+    shortlist.push(r); repos.add(repo); topics.add(t)
+  }
+  for(const lane of ['focus','workflow','explore'])
+    for(const d of prefs.directions.filter(x=>x.lane===lane)){
+      const candidates=ranked.filter(r=>r.p.keyword===d.keyword)
+      const before=shortlist.length
+      for(const r of candidates){take(r); if(shortlist.length>=before+(lane==='explore'?1:2))break}
+    }
+  for(const r of ranked)take(r)
+  return shortlist.sort((a,b)=>b.score-a.score)
+}
+
+// Prefer 3 focus + 1 workflow + 1 discovery. Redistribute empty slots, never add a second discovery.
+export function selectFive(...args:Parameters<typeof rank>):Project[] {
+  const ranked=rank(...args)
+  let selected:Project[]=[],bestSlots=-1,best=-Infinity
+  const set:Project[]=[],counts=new Map<string,number>()
+  function visit(index:number,score:number,needs:number,flow:number,explore:number) {
+    if(set.length===5) {
+      const slots=Math.min(3,needs)+Math.min(1,flow)+explore
+      if(slots>bestSlots||(slots===bestSlots&&score>best)){
+        bestSlots=slots; best=score; selected=set.slice()
+      }
+      return
+    }
+    for(let i=index;i<=ranked.length-(5-set.length);i++) {
+      const {p,score:s}=ranked[i], n=counts.get(p.keyword)||0
+      if(explore && p.lane==='explore')continue
+      set.push(p); counts.set(p.keyword,n+1)
+      visit(i+1,score+s-n*11,needs+Number(p.lane==='focus'),flow+Number(p.lane==='workflow'),explore+Number(p.lane==='explore'))
+      counts.set(p.keyword,n); set.pop()
+    }
+  }
+  visit(0,0,0,0,0)
+  const order={focus:0,workflow:1,explore:2}
+  return selected.sort((a,b)=>order[a.lane]-order[b.lane])
+}
+export function markdown(i: Issue) {
+  const safe=(s:string)=>s.replace(/[\r\n]+/g,' ').replace(/[\\`*_[\]<>|]/g,'\\$&')
+  return ['# 星选日报 · '+i.day, i.source==='demo'?'离线演示 · 示例统计，非实时数据':'GitHub 公开仓库 · 本地筛选',
+    ...i.items.map((p,n)=>[
+      '## '+(n+1)+'. ['+safe(p.repo)+'](https://github.com/'+p.repo+')',
+      safe(p.summary),[lanes[p.lane],safe(p.lang),'★ '+p.stars,safe(p.license)].join(' · '),
+      '推荐理由　'+safe(p.reason),'如何开始　'+safe(p.tip)
+    ].join('\n\n'))].join('\n\n')+'\n'
+}
