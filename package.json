@@ -14,7 +14,7 @@
     "start": "node src/server.ts",
     "demo": "npm run build && node src/server.ts --demo",
     "check": "tsc --noEmit",
-    "test": "npm run build && node --test tests/core.test.ts",
+    "test": "npm run build && node --test tests/core.test.ts tests/regression.test.ts",
     "test:ui": "npm run build && node tests/browser.mjs",
     "check:release": "node scripts/check-release.mjs"
   },

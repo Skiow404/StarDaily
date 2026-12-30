@@ -1,18 +1,17 @@
 import {chromium} from 'playwright-core'
-import {createApp} from '../src/server.ts'
+import {startServer} from '../src/server.ts'
 import {simulated} from './fake.ts'
 import {once} from 'node:events'
-import {mkdtempSync,rmSync,readFileSync,mkdirSync} from 'node:fs'
+import {mkdtempSync,rmSync,readFileSync,mkdirSync,copyFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join,resolve} from 'node:path'
+import {join,resolve,dirname} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true})
 const folder=mkdtempSync(join(tmpdir(),'stardaily-ui-'))
-const {server}=await createApp(folder,simulated)
-server.listen(0,'127.0.0.1')
-await once(server,'listening')
+const server=await startServer(['--demo'],join(folder,'data'),0,simulated)
+if(!server.listening)await once(server,'listening')
 const origin='http://127.0.0.1:'+server.address().port
 const problems=[]
 async function view(width,height){
@@ -71,8 +70,10 @@ try{
  await p.locator('dialog').waitFor({state:'hidden'})
  await button(cards.first(),'收藏项目').waitFor()
  await button(p,'演示模式').click()
+ await p.getByText(/本次启动已暂停本地定时/).waitFor()
  await p.getByText('进入本地模式',{exact:true}).click()
  await button(p,'调整方向').click()
+ await p.getByText(/勾选并保存后恢复定时.*尚未生成日报/).waitFor()
  await p.getByLabel('关键词 1',{exact:true}).fill('rust')
  await button(p,'保存设置').click()
  await p.locator('.keywords').getByText('rust').waitFor()
@@ -106,10 +107,17 @@ try{
  console.log('PASS responsive · 320, 390, 430, 768, 1024')
  const f=await view(1200,800)
  await f.context().setOffline(true)
- await f.goto(pathToFileURL(resolve('dist/demo.html')).href)
+ const standalone=join(folder,'isolated','demo.html')
+ mkdirSync(dirname(standalone))
+ copyFileSync(resolve('dist/demo.html'),standalone)
+ await f.goto(pathToFileURL(standalone).href)
  const first=f.locator('article').first()
+ await button(first,'详情').click()
+ await f.getByText('为什么推荐').waitFor()
  await button(first,'收藏项目').click()
  await button(first,'取消收藏').waitFor()
+ await f.reload()
+ await button(first,'收藏项目').waitFor()
  assert.deepEqual(problems,[])
  console.log('PASS offline file, no unexpected requests or page errors')
 }finally{

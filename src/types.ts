@@ -14,7 +14,7 @@ export type Health = { status: '正常'|'已归档'|'已禁用'|'不可访问'|'
 export type Snapshot = {
   mode: 'demo' | 'local'; today: string; issues: Issue[]; saved: string[]
   prefs: Preferences; feedback: Feedback[]; checks: Record<string, Health>
-  lastError: string
+  lastError: string; timerPaused?: boolean
 }
 export const lanes: Record<Lane,string> = { focus: '重点关注', workflow: '工作流', explore: '探索' }
 export const defaults: Preferences = {

@@ -92,6 +92,7 @@ function App(){
         <div className="date">{tab===2?<><BookMarked size={16}/>收藏了 {total.length} 个项目</>:listing?<><Archive size={16}/>共归档 {issues.length} 期</>:<><CalendarDays size={16}/>{dateName(issue?.day??state.today)}</>}</div>
       </section>
       {notice&&!dialog&&<p className="alert" role="alert">{notice}</p>}
+      {!demo&&state.timerPaused&&state.prefs.auto&&<p className="alert">本次从演示启动，定时生成已暂停。可手动生成，或在偏好设置中保存以恢复定时。</p>}
       {fresh?<section className="empty setup">
         <Sparkles size={32}/><h2>从你的第一期开始</h2>
         <p>选择关注方向，生成五个项目。仅向 GitHub 发送启用的公开搜索词。</p>
@@ -135,16 +136,16 @@ function App(){
             <button type="button" className="icon" aria-label={'移除方向 '+(i+1)} disabled={prefs.directions.length===1} onClick={()=>edit({...prefs,directions:prefs.directions.filter((_,j)=>j!==i)})}><Trash2 size={15}/></button></div>)}</div>
           <button type="button" className="add" disabled={prefs.directions.length>=6} onClick={()=>edit({...prefs,directions:[...prefs.directions,{keyword:'',priority:'关注',lane:'focus'}]})}><Plus size={16}/>添加方向</button>
           <div className="auto"><label><input type="checkbox" checked={prefs.auto} onChange={e=>edit({...prefs,auto:e.target.checked})}/>定时生成</label><input type="time" aria-label="本地生成时间" value={prefs.time} onChange={e=>edit({...prefs,time:e.target.value})} disabled={!prefs.auto}/></div>
-          <small>仅在本地服务运行时生效。按本机时间每天一次，错过时会在启动后补当天。</small>
+          <small>{state.timerPaused?'本次从演示启动。勾选并保存后恢复定时，若今天已到点且尚未生成日报，将在一分钟内查询 GitHub。':'仅在本地服务运行时生效。按本机时间每天一次，错过时会在启动后补当天。'}</small>
           {error&&<p className="alert">{error}</p>}
           <div className="cta"><button type="button" className="secondary" onClick={()=>modal('')}>取消</button><button className="primary" disabled={!!busy}>保存设置</button></div>
         </form>:dialog==='reset'?<><p>将恢复三期样例，清空演示收藏和反馈。你自己生成的日报不受影响。</p>
           <div className="cta"><button className="secondary" onClick={()=>modal('about')}>取消</button><button className="primary" onClick={async()=>{if(await act({action:'reset'},'演示已重置')){go(0);modal('')}}}>确认重置</button></div></>:
         demo?<><p>这里有三期示例，星数和许可是示例快照。可试用筛选、收藏、反馈和导出。打开仓库链接会前往 GitHub。</p>
-          <p>{offline?'单文件预览中的操作只保留到页面刷新。运行项目后可自选方向并生成真实日报。':'切换到本地模式后可以编辑方向、生成真实日报和检查维护状态。演示记录会单独保存。'}</p>
+          <p>{offline?'单文件预览中的操作只保留到页面刷新。运行项目后可自选方向并生成真实日报。':state.timerPaused?'演示记录单独保存。本次启动已暂停本地定时。进入本地模式后可手动生成，或在偏好设置中开启并保存定时。':'演示记录单独保存。打开这个页面不会暂停已在运行的本地定时任务。'}</p>
           <div className="cta"><button className="secondary" onClick={()=>modal('reset')}><RotateCcw size={15}/>重置演示</button>
             {offline?<button className="primary" onClick={()=>modal('')}>继续体验</button>:<a href="/local" className="primary">进入本地模式<ArrowRight size={16}/></a>}</div></>:
-          <><p>日报、收藏和偏好保存在这台电脑。生成日报和检查项目状态时请求 GitHub 公开接口。{state.prefs.auto?'已开启定时生成。':'当前为手动生成。'}</p>
+          <><p>日报、收藏和偏好保存在这台电脑。生成日报和检查项目状态时请求 GitHub 公开接口。{state.timerPaused?'本次从演示启动，定时已暂停。':state.prefs.auto?'已开启定时生成。':'当前为手动生成。'}</p>
           <div className="cta"><a className="secondary" href="/demo">切换到演示</a><button className="primary" onClick={settingsDialog}>偏好设置</button></div></>}
       </div>
     </dialog>}

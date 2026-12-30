@@ -2,11 +2,13 @@ import {build} from 'esbuild'
 import fs from 'node:fs'
 import {landscape} from './landscape.mjs'
 fs.mkdirSync('dist',{recursive:true})
+const projectLicense=fs.readFileSync('LICENSE','utf8').replaceAll('\r\n','\n')
 const licenses=['react','react-dom','scheduler','lucide-react'].map(name=>{
   const text=fs.readFileSync('node_modules/'+name+'/LICENSE','utf8').replaceAll('\r\n','\n')
   return name+'\n'+text
 }).join('\n')
-const attribution='/*! Bundled browser dependencies\n'+licenses.replaceAll('*/','* /')+'*/\n'
+const notices='StarDaily\n'+projectLicense+'\nBundled browser dependencies\n'+licenses
+const attribution='/*! '+notices.replaceAll('*/','* /')+'*/\n'
 const css=fs.readFileSync('src/style.css','utf8')
 const mark=fs.readFileSync('public/mark.svg','utf8')
 const view=landscape()

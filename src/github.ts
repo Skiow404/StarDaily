@@ -28,7 +28,7 @@ async function request(path:string,transport:Requester,signal?:AbortSignal) {
 export function candidate(r:Repo,d:Direction):Project|null {
   const id=r?.license?.spdx_id
   if(!r || !isRepo(r.full_name) || r.private || r.disabled || r.fork || r.archived || !validLicense(id) ||
-     !Number.isSafeInteger(r.stargazers_count) || r.stargazers_count<0 || !Number.isFinite(Date.parse(r.pushed_at)))return null
+     !Number.isSafeInteger(r.stargazers_count) || r.stargazers_count<=50 || !Number.isFinite(Date.parse(r.pushed_at)))return null
   const topics=Array.isArray(r.topics)?r.topics.filter(t=>typeof t==='string' && /^[a-z\d-]{1,50}$/i.test(t)):[]
   const matches=topics.includes(d.keyword)
   const topic=topics.find(t=>t!==d.keyword && t!==r.language?.toLowerCase() && !['opensource','open-source','awesome','hacktoberfest','library'].includes(t)) || r.full_name.split('/')[1]

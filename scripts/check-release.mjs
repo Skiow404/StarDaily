@@ -24,6 +24,14 @@ function scan(file,output=false){
   if(file.endsWith('.png'))return
   const value=readFileSync(file,'utf8')
   if(patterns.some(p=>p.test(value)))issues.push('Review required: '+file)
+  if(file==='dist/app.js'||file==='dist/demo.html'){
+    const content=value.replaceAll('\r\n','\n')
+    for(const name of ['StarDaily','react','react-dom','scheduler','lucide-react']){
+      const path=name==='StarDaily'?'LICENSE':'node_modules/'+name+'/LICENSE'
+      const license=readFileSync(path,'utf8').replaceAll('\r\n','\n')
+      if(!license.trim()||!content.includes(name+'\n'+license))issues.push('Missing license: '+name+' in '+file)
+    }
+  }
 }
 for(const f of files)scan(f)
 for(const f of ['dist/app.js','dist/demo.html','dist/index.html','dist/style.css','dist/mark.svg','dist/horizon.svg'])scan(f,true)

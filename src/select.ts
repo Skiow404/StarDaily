@@ -2,8 +2,50 @@ import { lanes } from './types.ts'
 import type { Project, Feedback, Preferences, Health, Issue } from './types.ts'
 
 export const key = (s:string) => s.normalize('NFKC').toLowerCase().replace(/[\s·、_-]/g,'')
+type Ranked = {p:Project;score:number}
+
+// A search hit is one possible repo–topic pairing. If the shortlist got stuck,
+// try every allowed discovery choice and match the remaining repositories to
+// distinct topics. Reassign earlier hits instead of enumerating C(pool, 5).
+function recoverFive(ranked:Ranked[]):Ranked[] {
+  const byRepo=new Map<string,Ranked[]>()
+  const discoveries:Ranked[]=[]
+  for(const hit of ranked){
+    if(hit.p.lane==='explore'){discoveries.push(hit);continue}
+    const repo=hit.p.repo.toLowerCase()
+    if(!byRepo.has(repo))byRepo.set(repo,[])
+    byRepo.get(repo)!.push(hit)
+  }
+  if(byRepo.size<4)return []
+  for(const discovery of [...discoveries,undefined]){
+    const reservedRepo=discovery?.p.repo.toLowerCase()
+    const reservedTopic=discovery && key(discovery.p.topic)
+    const matched=new Map<string,Ranked>()
+    function assign(repo:string,visited:Set<string>):boolean {
+      for(const hit of byRepo.get(repo)!){
+        const topic=key(hit.p.topic)
+        if(topic===reservedTopic || visited.has(topic))continue
+        visited.add(topic)
+        const previous=matched.get(topic)
+        if(!previous || assign(previous.p.repo.toLowerCase(),visited)){
+          matched.set(topic,hit)
+          return true
+        }
+      }
+      return false
+    }
+    for(const repo of byRepo.keys()){
+      if(repo===reservedRepo || !assign(repo,new Set()))continue
+      if(matched.size===(discovery?4:5))
+        return discovery?[...matched.values(),discovery]:[...matched.values()]
+    }
+  }
+  return []
+}
+
 export function rank(pool:Project[], prefs:Preferences, votes:Feedback[], history:Issue[], checks:Record<string,Health>={}) {
   const priorities = new Map(prefs.directions.map(d=>[d.keyword,d.priority]))
+  const health = new Map(Object.entries(checks).map(([repo,check])=>[repo.toLowerCase(),check.status]))
   const blocked = new Set(history.slice(0,14).flatMap(i=>i.items.map(p=>p.repo.toLowerCase())))
   const signals = new Map<string,number>()
   for(const f of votes) {
@@ -13,7 +55,7 @@ export function rank(pool:Project[], prefs:Preferences, votes:Feedback[], histor
   }
   const ranked = pool.flatMap(p=>{
     const priority=priorities.get(p.keyword)
-    const check=checks[p.repo]?.status
+    const check=health.get(p.repo.toLowerCase())
     if(!priority || priority==='暂停' || blocked.has(p.repo.toLowerCase()) ||
        (check && check!=='正常' && check!=='久未更新')) return []
     const signal=Math.max(-38,Math.min(15,signals.get(key(p.topic))||0))
@@ -37,6 +79,10 @@ export function rank(pool:Project[], prefs:Preferences, votes:Feedback[], histor
       for(const r of candidates){take(r); if(shortlist.length>=before+(lane==='explore'?1:2))break}
     }
   for(const r of ranked)take(r)
+  if(shortlist.length<5 || shortlist.filter(r=>r.p.lane!=='explore').length<4){
+    const recovered=recoverFive(ranked)
+    if(recovered.length)return recovered.sort((a,b)=>b.score-a.score)
+  }
   return shortlist.sort((a,b)=>b.score-a.score)
 }
 
