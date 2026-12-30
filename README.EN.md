@@ -6,7 +6,7 @@ A daily shortlist of five public GitHub repositories based on topics you choose.
 
 ![Desktop preview using offline examples](docs/images/desktop.png)
 
-The three demo issues use handwritten Chinese notes and fixed sample statistics. Live issues keep repository descriptions in their original language and explain matches using keywords and push dates. Generate manually or enable the timer while the local server is running.
+The three demo issues use preset examples in Chinese and fixed statistics. Live issues keep each repository’s original description and explain each recommendation using the matched keyword and the date of the most recent push. Generate manually or enable the timer while the local server is running.
 
 ## Start locally
 
@@ -44,4 +44,12 @@ The declared minimum is Node.js 24.0.0. Both configurations below used a clean i
 
 Node.js 24.0.0 reports experimental warnings for TypeScript type stripping and SQLite. Other version combinations, Linux, WSL, macOS and physical mobile devices remain unverified. If GitHub rate-limits an anonymous search, retry manually later.
 
-See [contributing](CONTRIBUTING.md), [third-party notices](docs/NOTICES.md) and the [MIT license](LICENSE).
+See the [contributing guide](CONTRIBUTING.md) to report issues, add tests, or improve the selection rules.
+
+## Development notes
+
+StarDaily is a personal project. OpenAI Codex was used to help write code, design the interface, prepare demo content, write documentation, and run tests.
+
+This version selects projects using predefined rules. It makes no AI model calls at runtime and requires neither Codex nor an AI API key.
+
+The project code is licensed under the [MIT License](LICENSE). [Third-party dependencies and assets](docs/NOTICES.md) are subject to their respective licenses.

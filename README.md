@@ -7,7 +7,7 @@
 
 ![星选日报桌面版，展示演示数据](docs/images/desktop.png)
 
-**图中为手写中文示例。** 实际日报保留仓库原文简介，并根据匹配词和最近推送日期说明推荐理由。界面为简体中文，无需 AI 密钥或 GitHub 令牌。
+**演示模式使用预设中文示例和固定统计数据。** 实际日报保留仓库原文简介，并根据匹配词和最近推送日期说明推荐理由。界面为简体中文，无需 AI 密钥或 GitHub 令牌。
 
 ## 从第一期开始
 
@@ -43,7 +43,7 @@ npm run dev
 | 功能 | 演示模式 | 本地模式 |
 | --- | --- | --- |
 | 项目来源 | 三期固定示例，日期随首次初始化生成 | [GitHub 仓库搜索](https://docs.github.com/en/rest/search/search#search-repositories) |
-| 详情 | 手写中文示例 | 仓库原文简介、匹配词和推送日期 |
+| 详情 | 预设中文示例和固定统计数据 | 仓库原文简介、匹配词和最近推送日期 |
 | 收藏、历史、搜索、导出 | 可体验 | 持久保存 |
 | 生成、定时、维护检查 | 关闭 | 手动生成，定时需主动开启 |
 | 数据位置 | `data/examples.sqlite` | `data/library.sqlite` |
@@ -77,4 +77,12 @@ React、TypeScript、Node.js、Drizzle ORM 和 SQLite。前端由 esbuild 生成
 | 0.3 设想 | 可选 AI 阅读与中文摘要 |
 | 1.0 设想 | 跨项目检索工具和稳定的数据迁移 |
 
-欢迎按[贡献指南](CONTRIBUTING.md)复现问题、补充测试或改善规则。代码采用 [MIT](LICENSE)。依赖和示例仓库的权利说明见[第三方说明](docs/NOTICES.md)。
+欢迎按[贡献指南](CONTRIBUTING.md)复现问题、补充测试或改善规则。
+
+## 开发说明
+
+StarDaily 由个人发起。开发过程中使用 OpenAI Codex 辅助编写代码、设计界面、准备演示内容、撰写文档和执行测试。
+
+当前版本按预设规则筛选项目。运行时不调用 AI 模型，也不需要 Codex 或 AI API 密钥。
+
+项目代码采用 [MIT 许可证](LICENSE)。[第三方依赖及相关素材](docs/NOTICES.md)遵循各自的许可协议。

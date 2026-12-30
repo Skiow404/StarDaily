@@ -17,7 +17,7 @@ StarDaily 自有代码和绘制的图形采用项目根目录的 MIT 许可。�
 
 - 项目标记见 [mark.svg](../public/mark.svg)。页首插画由 [landscape.mjs](../scripts/landscape.mjs) 在构建时生成。字体取自用户系统，源码包不分发字体文件。
 - [桌面截图](images/desktop.png)和[移动布局截图](images/mobile.png)展示演示模式。界面按钮和项目卡片图标使用 Lucide React，含部分源自 Feather 的图标。下方随附该版本的完整声明。
-- [三期演示](../examples/issues.ts)包含 15 个公开仓库的名称、示例 Star 数、语言和许可标签，以及手写中文说明。数字和许可标签可能过时，不能代替各仓库的许可原文。各仓库代码、名称和商标归相应权利人所有，未将示例仓库源码打包。
+- [三期演示](../examples/issues.ts)使用预设中文示例和固定统计数据，展示 15 个公开仓库的名称、Star 数、语言和许可标签。数字和许可标签可能过时，不能代替各仓库的许可原文。各仓库代码、名称和商标归相应权利人所有，未将示例仓库源码打包。
 
 ## Lucide React 1.31.0 / Feather
 
