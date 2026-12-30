@@ -5,6 +5,13 @@
 <p align="center">按关键词从 GitHub 选出五个开源项目，手动生成或在本机服务运行时定时生成。</p>
 <p align="center">简体中文 · <a href="README.EN.md">English</a> · <a href="docs/SELECTION.md">推荐规则</a> · <a href="docs/PRIVACY.md">隐私与本地存储</a></p>
 
+<p align="center">
+  <strong><a href="https://github.com/Skiow404/StarDaily/releases/download/v0.1.0/StarDaily-v0.1.0-demo.html">下载离线演示 HTML</a></strong><br>
+  <a href="#从第一期开始">本地安装</a> · <a href="https://github.com/Skiow404/StarDaily/releases/tag/v0.1.0">版本说明</a>
+</p>
+
+用浏览器打开下载的 HTML 文件，无需安装 Node.js 即可离线体验三期固定示例（刷新会重置收藏和反馈）。想按关键词生成自己的日报，请安装本地版。
+
 ![星选日报桌面版，展示演示数据](docs/images/desktop.png)
 
 **演示模式使用预设中文示例和固定统计数据。** 实际日报保留仓库原文简介，并根据匹配词和最近推送日期说明推荐理由。界面为简体中文，无需 AI 密钥或 GitHub 令牌。

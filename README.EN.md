@@ -4,6 +4,11 @@ A daily shortlist of five public GitHub repositories based on topics you choose.
 
 [中文说明](README.md) · [Selection](docs/SELECTION.md) · [Privacy](docs/PRIVACY.md)
 
+**[Download the offline demo (HTML)](https://github.com/Skiow404/StarDaily/releases/download/v0.1.0/StarDaily-v0.1.0-demo.html)**<br>
+[Install locally](#start-locally) · [Release notes](https://github.com/Skiow404/StarDaily/releases/tag/v0.1.0)
+
+Open the downloaded HTML file in your browser to explore three preset issues offline without Node.js (reloading clears bookmarks and feedback). To generate issues from your own keywords, install StarDaily locally.
+
 ![Desktop preview using offline examples](docs/images/desktop.png)
 
 The three demo issues use preset examples in Chinese and fixed statistics. Live issues keep each repository’s original description and explain each recommendation using the matched keyword and the date of the most recent push. Generate manually or enable the timer while the local server is running.
