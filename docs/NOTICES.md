@@ -14,6 +14,6 @@ StarDaily 自有代码和绘制的图形采用项目根目录的 MIT 许可。�
 
 ## 图形、截图与示例
 
-- 项目标记见 [mark.svg](../public/mark.svg)。页首插画由 [landscape.ts](../src/landscape.ts) 使用浏览器 Canvas 在本地绘制。字体取自用户系统，源码包不分发字体文件。
+- 仓库首页使用[山景日出标志](images/sunrise.svg)，应用页签使用 [mark.svg](../public/mark.svg)。页首插画由 [landscape.ts](../src/landscape.ts) 使用浏览器 Canvas 在本地绘制。字体取自用户系统，源码包不分发字体文件。
 - [浅色桌面](images/desktop.png)、[深色桌面](images/desktop-dark.png)、[浅色窄屏](images/mobile.png)和[深色窄屏](images/mobile-dark.png)均取自正式构建的服务版演示。
 - [三期演示](../examples/issues.ts)使用预设中文示例和固定统计数据，展示 15 个公开仓库的名称、Star 数、语言和许可标签。数字和许可标签可能过时，不能代替各仓库的许可原文。各仓库代码、名称和商标归相应权利人所有，未将示例仓库源码打包。

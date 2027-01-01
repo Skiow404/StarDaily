@@ -1,4 +1,6 @@
-# StarDaily
+<p align="center"><img src="docs/images/sunrise.svg" width="76" alt="StarDaily"></p>
+
+<h1 align="center">StarDaily</h1>
 
 A daily shortlist of five public GitHub repositories based on topics you choose. Use feedback to tune future issues. No model subscription or API token required. The interface is in Simplified Chinese.
 
@@ -9,10 +11,7 @@ A daily shortlist of five public GitHub repositories based on topics you choose.
 
 Open the downloaded HTML file in your browser to explore three preset issues offline without Node.js (reloading clears bookmarks and feedback). To generate issues from your own keywords, install StarDaily locally.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/desktop-dark.png">
-  <img src="docs/images/desktop.png" alt="Five sample projects with details for the selected repository">
-</picture>
+<a href="docs/images/desktop-dark.png#gh-dark-mode-only"><img src="docs/images/desktop-dark.png" alt="Dark theme with five projects on the left and repository details on the right"></a><a href="docs/images/desktop.png#gh-light-mode-only"><img src="docs/images/desktop.png" alt="Light theme with five projects on the left and repository details on the right"></a>
 
 [Light desktop](docs/images/desktop.png) · [Dark desktop](docs/images/desktop-dark.png) · [Light mobile](docs/images/mobile.png) · [Dark mobile](docs/images/mobile-dark.png)
 

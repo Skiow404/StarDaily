@@ -18,7 +18,7 @@ const patterns=[
 ]
 const issues=[]
 function scan(file,output=false){
-  if(!output&&!/^(?:(?:src|tests|examples|scripts)\/[\w.-]+\.(?:tsx?|mjs|css)|public\/mark\.svg|docs\/(?:[\w.-]+\.md|images\/(?:desktop|mobile)(?:-dark)?\.png)|(?:package(?:-lock)?|tsconfig)\.json|Start\.cmd|LICENSE|[A-Z.-]+\.md|\.gitignore|\.gitattributes|\.npmrc)$/.test(file))issues.push('Unexpected file: '+file)
+  if(!output&&!/^(?:(?:src|tests|examples|scripts)\/[\w.-]+\.(?:tsx?|mjs|css)|public\/mark\.svg|docs\/(?:[\w.-]+\.md|images\/(?:sunrise\.svg|(?:desktop|mobile)(?:-dark)?\.png))|(?:package(?:-lock)?|tsconfig)\.json|Start\.cmd|LICENSE|[A-Z.-]+\.md|\.gitignore|\.gitattributes|\.npmrc)$/.test(file))issues.push('Unexpected file: '+file)
   const info=lstatSync(file)
   if(!info.isFile()||info.size>2_000_000){issues.push('Unexpected size or link: '+file);return}
   if(file.endsWith('.png'))return

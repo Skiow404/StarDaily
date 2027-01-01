@@ -1,4 +1,4 @@
-<p align="center"><img src="public/mark.svg" width="68" alt="StarDaily"></p>
+<p align="center"><img src="docs/images/sunrise.svg" width="76" alt="StarDaily"></p>
 
 <h1 align="center">StarDaily · 星选日报</h1>
 
@@ -12,10 +12,7 @@
 
 用浏览器打开下载的 HTML 文件，无需安装 Node.js 即可离线体验三期固定示例（刷新会重置收藏和反馈）。想按关键词生成自己的日报，请安装本地版。
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/desktop-dark.png">
-  <img src="docs/images/desktop.png" alt="星选日报的桌面阅读页，左侧是五个项目，右侧是所选项目的说明">
-</picture>
+<a href="docs/images/desktop-dark.png#gh-dark-mode-only"><img src="docs/images/desktop-dark.png" alt="星选日报深色阅读页，左侧是五个项目，右侧是所选项目的说明"></a><a href="docs/images/desktop.png#gh-light-mode-only"><img src="docs/images/desktop.png" alt="星选日报浅色阅读页，左侧是五个项目，右侧是所选项目的说明"></a>
 
 [浅色桌面](docs/images/desktop.png) · [深色桌面](docs/images/desktop-dark.png) · [浅色手机](docs/images/mobile.png) · [深色手机](docs/images/mobile-dark.png)
 
