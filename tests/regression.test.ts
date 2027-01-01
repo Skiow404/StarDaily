@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os'
 import {dirname,join,resolve} from 'node:path'
 import {setTimeout as wait} from 'node:timers/promises'
 import {examples} from '../examples/issues.ts'
-import {generate} from '../src/github.ts'
+import {candidate,generate} from '../src/github.ts'
 import {key} from '../src/select.ts'
 import {startServer} from '../src/server.ts'
 import {openStore} from '../src/storage.ts'
@@ -95,6 +95,18 @@ async function launch(t:TestContext,args:string[],auto:boolean,transport:typeof 
   }
   return {origin,post,read,before,count:()=>calls}
 }
+test('descriptions are shortened at a Unicode code point boundary',()=>{
+  const direction=defaults.directions[0]
+  const text='界'.repeat(239)+'🚀'
+  const project=candidate({...fixture(1),description:text+'end'},direction)
+  assert.equal(project?.summary,text)
+  for(const cluster of ['👩‍💻','e\u0301','🇨🇳','👋🏽']){
+    const prefix='界'.repeat(239)
+    assert.equal(candidate({...fixture(1),description:prefix+cluster},direction)?.summary,prefix)
+  }
+  assert.match(candidate({...fixture(2),description:'  '},direction)!.summary,/暂无简介/)
+  assert.equal(candidate({...fixture(3),license:undefined},direction),null)
+})
 test('four valid repositories never overwrite an existing library',async t=>{
   const app=await launch(t,[],false,search({...overlap,visualization:[x]}))
   const result=await app.post('local',{action:'generate'})
@@ -160,10 +172,13 @@ test('normal startup and explicit local opt-in run a due timer once, disabled st
   assert.equal(disabled.count(),0)
   assert.deepEqual(await disabled.read(),disabled.before)
 })
-test('the source distribution includes the icon notices for the example screenshots',()=>{
-  const notices=readFileSync('docs/NOTICES.md','utf8').replaceAll('\r\n','\n')
-  const icons=readFileSync('node_modules/lucide-react/LICENSE','utf8').replaceAll('\r\n','\n')
-  assert(icons.includes('Feather') && notices.includes(icons))
+test('screenshots are documented and the browser no longer bundles an icon set',()=>{
+  const notices=readFileSync('docs/NOTICES.md','utf8')
+  for(const size of ['desktop','mobile'])for(const suffix of ['','-dark']){
+    const name='images/'+size+suffix+'.png'
+    assert(notices.includes(name)&&existsSync('docs/'+name))
+  }
+  assert(!readFileSync('dist/app.js','utf8').includes('lucide-react'))
 })
 test('full project and third-party notices survive bundling and a missing project notice fails release',t=>{
   const folder=scratch(t)
@@ -172,7 +187,7 @@ test('full project and third-party notices survive bundling and a missing projec
   const project=read('LICENSE')
   assert.match(project,/Copyright \(c\).*StarDaily contributors/)
   cpSync('dist',join(folder,'dist'),{recursive:true})
-  for(const file of ['LICENSE','package-lock.json',...['react','react-dom','scheduler','lucide-react'].map(name=>'node_modules/'+name+'/LICENSE')]){
+  for(const file of ['LICENSE','package.json','src/github.ts','package-lock.json',...['react','react-dom','scheduler'].map(name=>'node_modules/'+name+'/LICENSE')]){
     const dest=join(folder,file)
     mkdirSync(dirname(dest),{recursive:true})
     copyFileSync(file,dest)

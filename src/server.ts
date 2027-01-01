@@ -20,7 +20,7 @@ export async function createApp(folder:string,transport:typeof fetch=fetch, args
     demo:openStore(join(folder,'examples.sqlite'),'demo')
   }
   if(!(await stores.demo.read()).issues.length) stores.demo.resetExamples(examples())
-  const assets=new Map(['/index.html','/app.js','/style.css','/mark.svg','/horizon.svg'].map(path=>[path,readFileSync(join(root,'dist',path))]))
+  const assets=new Map(['/index.html','/app.js','/style.css','/mark.svg'].map(path=>[path,readFileSync(join(root,'dist',path))]))
   let busy=false, lastError='', attempted=''
   async function produce(){
     if(busy)throw new PublicError('正在生成，请稍后刷新。')
@@ -58,7 +58,13 @@ export async function createApp(folder:string,transport:typeof fetch=fetch, args
     }
     const repo=body.repo
     if(!isRepo(repo))throw new PublicError('未知操作。')
-    const p=(await store.read()).issues.flatMap(i=>i.items).find(x=>x.repo===repo)
+    const {issues}=await store.read()
+    // A repository can reappear with a different topic. Only trust stored issue data.
+    // Undated requests from older clients and maintenance checks use the latest entry.
+    const source=body.action==='vote'&&body.day!==undefined
+      ?issues.find(i=>i.day===body.day)?.items
+      :issues.flatMap(i=>i.items)
+    const p=source?.find(x=>x.repo===repo)
     if(!p)throw new PublicError('未找到该项目。')
     if(body.action==='save' && typeof body.value==='boolean')return store.save(repo,body.value)
     if(body.action==='vote' && (body.value===null || body.value==='useful'||body.value==='less'))return store.vote(repo,p.topic,body.value)

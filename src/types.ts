@@ -7,6 +7,7 @@ export type Project = {
   repo: string; topic: string; lang: string; stars: number; license: string
   summary: string; reason: string; tip: string; keyword: string; lane: Lane
   pushed: string; stale?: boolean
+  example?: { name:string; headline:string; code?:string }
 }
 export type Issue = { day: string; items: Project[]; created: string; source: 'demo' | 'github' }
 export type Feedback = { repo: string; topic: string; vote: Vote }
@@ -24,6 +25,14 @@ export const defaults: Preferences = {
     {keyword: 'cli', priority:'关注', lane:'workflow'},
     {keyword: 'visualization', priority:'关注', lane:'explore'}
   ]
+}
+// Limit code points without splitting an accent or a joined emoji.
+const graphemes=typeof Intl.Segmenter==='function'?new Intl.Segmenter():undefined
+export function excerpt(text:string,limit:number){
+  if(text.length<=limit)return text
+  const prefix=Array.from(text).slice(0,limit).join('')
+  const boundary=graphemes?.segment(text).containing(prefix.length)?.index
+  return boundary===undefined?prefix:text.slice(0,boundary)
 }
 export function localDay(now=new Date()) {
   return [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-')

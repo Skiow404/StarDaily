@@ -54,6 +54,17 @@ test('export contains only this issue and escapes untrusted Markdown',()=>{
   assert(!text.includes('<script>'));assert(!text.includes('[x]('));assert.equal(text.match(/^## /gm)?.length,5)
   assert(text.includes(i.day))
 })
+test('demo code is never exported for a GitHub issue, including an older sparse snapshot',()=>{
+  const issue=structuredClone(history[0])
+  assert(markdown(issue).includes('uv sync --locked'))
+  issue.source='github'
+  issue.items[0].license=''
+  issue.items[0].summary=''
+  const text=markdown(issue)
+  assert(!text.includes('uv sync --locked'))
+  assert.match(text,/许可待核实/)
+  assert.match(text,/项目暂无简介/)
+})
 test('one local row per day, demo reset cannot operate on local store',async t=>{
   const s=openStore(':memory:','local');t.after(()=>s.close())
   assert.throws(()=>s.resetExamples(history))

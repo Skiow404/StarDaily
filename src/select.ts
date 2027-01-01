@@ -113,10 +113,12 @@ export function selectFive(...args:Parameters<typeof rank>):Project[] {
 }
 export function markdown(i: Issue) {
   const safe=(s:string)=>s.replace(/[\r\n]+/g,' ').replace(/[\\`*_[\]<>|]/g,'\\$&')
-  return ['# 星选日报 · '+i.day, i.source==='demo'?'离线演示 · 示例统计，非实时数据':'GitHub 公开仓库 · 本地筛选',
+  return ['# 星选日报 · '+i.day, i.source==='demo'?'演示日报 · 示例统计，非实时数据':'GitHub 公开仓库 · 本地筛选',
     ...i.items.map((p,n)=>[
       '## '+(n+1)+'. ['+safe(p.repo)+'](https://github.com/'+p.repo+')',
-      safe(p.summary),[lanes[p.lane],safe(p.lang),'★ '+p.stars,safe(p.license)].join(' · '),
-      '推荐理由　'+safe(p.reason),'如何开始　'+safe(p.tip)
+      safe(p.summary||'项目暂无简介，请查看仓库说明。'),
+      [lanes[p.lane],safe(p.lang||'语言未标注'),Number.isFinite(p.stars)?'★ '+p.stars:'',safe(p.license||'许可待核实')].filter(Boolean).join(' · '),
+      '推荐理由　'+safe(p.reason),'如何开始　'+safe(p.tip),
+      ...(i.source==='demo'&&p.example?.code?['    '+p.example.code.replace(/[\r\n]+/g,' ')]:[])
     ].join('\n\n'))].join('\n\n')+'\n'
 }

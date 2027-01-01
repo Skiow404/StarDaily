@@ -1,25 +1,26 @@
 import {build} from 'esbuild'
 import fs from 'node:fs'
-import {landscape} from './landscape.mjs'
 fs.mkdirSync('dist',{recursive:true})
-const projectLicense=fs.readFileSync('LICENSE','utf8').replaceAll('\r\n','\n')
-const licenses=['react','react-dom','scheduler','lucide-react'].map(name=>{
-  const text=fs.readFileSync('node_modules/'+name+'/LICENSE','utf8').replaceAll('\r\n','\n')
-  return name+'\n'+text
-}).join('\n')
-const notices='StarDaily\n'+projectLicense+'\nBundled browser dependencies\n'+licenses
-const attribution='/*! '+notices.replaceAll('*/','* /')+'*/\n'
-const css=fs.readFileSync('src/style.css','utf8')
-const mark=fs.readFileSync('public/mark.svg','utf8')
-const view=landscape()
-const script=attribution+(await build({entryPoints:['src/main.tsx'],bundle:true,minify:true,format:'iife',platform:'browser',
-  jsx:'automatic',legalComments:'inline',write:false,target:'es2022',define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].text
-const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StarDaily · 星选日报</title><meta name="referrer" content="no-referrer"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css"></head><body><div id="root"></div><script src="app.js"></script></body></html>`
-for(const [name,value] of Object.entries({'index.html':html,'app.js':script,'mark.svg':mark,'horizon.svg':view,'style.css':css}))
+const read=file=>fs.readFileSync(file,'utf8').replaceAll('\r\n','\n')
+const {version}=JSON.parse(read('package.json'))
+const bundle=await build({entryPoints:['src/main.tsx'],bundle:true,minify:true,format:'iife',platform:'browser',
+  jsx:'automatic',legalComments:'inline',metafile:true,write:false,target:'es2022',
+  define:{'process.env.NODE_ENV':'"production"',__VERSION__:JSON.stringify(version)}})
+const packages=new Set(Object.keys(bundle.metafile.inputs).flatMap(file=>{
+  const name=file.match(/^node_modules\/((?:@[^/]+\/)?[^/]+)\//)?.[1]
+  return name?[name]:[]
+}))
+const licenses=[...packages].sort().map(name=>name+'\n'+read('node_modules/'+name+'/LICENSE')).join('\n')
+const notices='StarDaily\n'+read('LICENSE')+'\nBundled browser dependencies\n'+licenses
+const script='/*! StarDaily v'+version+'\n'+notices.replaceAll('*/','* /')+'*/\n'+bundle.outputFiles[0].text
+const css=read('src/style.css'), mark=read('public/mark.svg')
+// Set the theme before first paint. The same entry point mounts React after parsing.
+const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StarDaily · 星选日报</title><meta name="referrer" content="no-referrer"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css"><script src="app.js"></script></head><body><div id="root"></div></body></html>`
+for(const [name,value] of Object.entries({'index.html':html,'app.js':script,'mark.svg':mark,'style.css':css}))
   fs.writeFileSync('dist/'+name,value)
-const svgURL=svg=>'data:image/svg+xml;base64,'+Buffer.from(svg).toString('base64')
-const inline=html.replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+css.replaceAll('horizon.svg',svgURL(view)).replaceAll('mark.svg',svgURL(mark))+'</style>')
-  .replace('href="mark.svg"','href="'+svgURL(mark)+'"')
+const inline=html.replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+css+'</style>')
+  .replace('href="mark.svg"','href="data:image/svg+xml;base64,'+Buffer.from(mark).toString('base64')+'"')
   .replace('<script src="app.js"></script>',()=>'<script>'+script.replace(/<\/script/gi,'<\\/script')+'</script>')
+  .replace('<title>',`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>`)
 fs.writeFileSync('dist/demo.html',inline)
-console.log('Built StarDaily + offline demo.')
+console.log('Built StarDaily v'+version+' + offline demo.')

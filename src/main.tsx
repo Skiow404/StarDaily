@@ -1,37 +1,45 @@
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
-import {BookMarked,CalendarDays,Archive,Bookmark,ChevronDown,ChevronLeft,ChevronRight,Check,Download,Inbox,LoaderCircle,Plus,Search,SlidersHorizontal,Sparkles,Trash2,X,Sun,ArrowRight,RotateCcw} from 'lucide-react'
-import {Card} from './card.tsx'
 import {request,mode,offline} from './client.ts'
 import {markdown} from './select.ts'
-import {lanes,settings} from './types.ts'
-import type {Direction,Issue,Lane,Preferences,Snapshot} from './types.ts'
-const tabs=['今日精选','往期日报','我的收藏'], icons=[Sun,Archive,Bookmark]
+import type {Issue,Project,Snapshot} from './types.ts'
+import {Article,brief,shortTitle,toggleSave} from './card.tsx'
+import type {Act} from './card.tsx'
+import {Desk,filters,number} from './desk.tsx'
+import type {Filter,Panel} from './desk.tsx'
+import {Settings} from './settings.tsx'
+import type {Dialog} from './settings.tsx'
+import {useTheme,Woodcut} from './theme.tsx'
+import {interrupt,startTurn,turn} from './motion.ts'
+
 const demo=mode==='demo'
-const dateName=(day:string)=>new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'}).format(new Date(day+'T12:00:00')).replace('星期','  星期')
-const number=(n:number)=>String(n).padStart(3,'0')
-function download(issue:Issue) {
+const mobile=matchMedia('(max-width:870px)')
+function download(issue:Issue){
   const url=URL.createObjectURL(new Blob([markdown(issue)],{type:'text/markdown;charset=utf-8'}))
   const link=document.createElement('a')
-  link.href=url; link.download='StarDaily-'+issue.day+'.md'; link.click()
+  link.href=url
+  link.download='StarDaily-'+issue.day+'.md'
+  link.click()
   setTimeout(()=>URL.revokeObjectURL(url),1500)
 }
+
 function App(){
   const [state,set]=useState<Snapshot>()
-  const [tab,setTab]=useState(0),[detail,openDay]=useState('')
-  const [filter,choose]=useState<Lane|'all'>('all')
-  const [search,query]=useState(''),[searching,showSearch]=useState(false)
   const [busy,wait]=useState(''),[error,fail]=useState(''),[toast,say]=useState('')
-  const [dialog,modal]=useState<''|'settings'|'about'|'reset'>('')
-  const [prefs,edit]=useState<Preferences>()
-  const ref=useRef<HTMLDialogElement>(null)
-  const refresh=()=>request().then(s=>{set(s);fail('')}).catch(e=>fail(e.message))
+  const [dialog,modal]=useState<Dialog>()
+  const sequence=useRef(0)
+  const saving=useRef(false)
+  const theme=useTheme()
+  async function refresh(){
+    if(saving.current)return
+    const id=++sequence.current
+    try{
+      const s=await request()
+      if(id===sequence.current){set(s);fail('')}
+    }catch(e){if(id===sequence.current)fail((e as Error).message)}
+  }
   useEffect(()=>{void refresh()},[])
-  useEffect(()=>{
-    if(!dialog)return
-    const el=ref.current!;el.showModal()
-    return ()=>el.close()
-  },[dialog])
   useEffect(()=>{
     if(!toast)return
     const id=setTimeout(()=>say(''),2300)
@@ -42,113 +50,254 @@ function App(){
     const id=setInterval(()=>{if(!document.hidden)void refresh()},60000)
     return ()=>clearInterval(id)
   },[state,busy,dialog])
-  function go(t:number,day=''){
-    setTab(t);openDay(day);choose('all');query('');showSearch(false);fail('')
-    window.scrollTo({top:0})
-  }
-  async function act(data:Record<string,unknown>,msg?:string){
-    if(busy)return false
+  const act:Act=async(data,msg)=>{
+    if(saving.current)return false
+    saving.current=true
+    ++sequence.current
     wait(String(data.action));fail('')
     try{
-      const s=await request(data);set(s)
+      const s=await request(data)
+      set(s)
       if(msg)say(msg)
       return true
     }catch(e){fail((e as Error).message);return false}
-    finally{wait('')}
+    finally{saving.current=false;wait('')}
   }
-  if(!state)return <div className="loading">{error?<><p>{error}</p><button onClick={refresh}>重新连接</button></>:<LoaderCircle className="spin"/>}</div>
+  if(!state)return <main className="loading">{error?<><p role="alert">{error}</p><button onClick={refresh}>重新连接</button></>:<p role="status">正在读取日报…</p>}</main>
+  return <Reader {...{state,theme,act,busy,error,fail,dialog,modal,refresh,toast}}/>
+}
+
+type Props={
+  state:Snapshot;theme:ReturnType<typeof useTheme>;act:Act;busy:string;error:string;fail:(s:string)=>void
+  dialog?:Dialog;modal:(d?:Dialog)=>void;refresh:()=>void;toast:string
+}
+function Reader({state,theme,act,busy,error,fail,dialog,modal,refresh,toast}:Props){
+  const [phone,setPhone]=useState(mobile.matches)
+  const [panel,setPanel]=useState<Panel>(),[query,search]=useState('')
+  const [view,setView]=useState('today'),[filter,setFilter]=useState<Filter>('all')
+  const [bookmarks,remember]=useState<Record<string,string>>({})
+  const [expanded,expand]=useState(true)
+  const stage=useRef<HTMLDivElement>(null)
+  const opener=useRef<HTMLElement|null>(null)
+  const returnY=useRef(0)
+  const touch=useRef<{x:number;y:number;time:number;row:HTMLElement}|null>(null)
   const {issues,saved}=state
-  const issue=tab===0?issues.find(i=>i.day===state.today)??(demo?issues[0]:undefined):issues.find(x=>x.day===detail)
-  const all=[...new Map(issues.flatMap(i=>i.items).reverse().map(p=>[p.repo,p])).values()].reverse()
-  const total=tab===2?all.filter(p=>saved.includes(p.repo)):(issue?.items??[])
-  const match=(p:typeof all[number])=>[p.repo,p.summary,p.keyword,p.lang,p.topic,p.license].join(' ').toLowerCase().includes(search.trim().toLowerCase())
-  const shown=total.filter(p=>(filter==='all'||p.lane===filter)&&match(p))
-  const archive=issues.filter(i=>i.day.includes(search.trim())||i.items.some(match))
-  const heading=detail?'往期星选':tab===0?'今日星选':tabs[tab]
-  const volume=issue?issues.length-issues.indexOf(issue):issues.length+1
-  const listing=tab===1&&!detail
-  const fresh=tab===0&&!issue
-  const gen=async()=>{if(await act({action:'generate'},'今日星选已生成'))go(0)}
-  const settingsDialog=()=>{edit(structuredClone(state.prefs));modal(demo?'about':'settings');fail('')}
-  function patch(i:number,delta:Partial<Direction>){
-    if(prefs)edit({...prefs,directions:prefs.directions.map((d,n)=>n===i?{...d,...delta}:d)})
+  const today=demo?issues[0]?.day:state.today
+  const kept=view==='kept'
+  const day=view==='today'?today:view
+  const issue=issues.find(i=>i.day===day)
+  const volume=issue?number(issues.length-issues.indexOf(issue)):null
+  const latest=new Map(kept?issues.flatMap(i=>i.items).reverse().map(p=>[p.repo,p]):[])
+  const total=kept?[...latest.values()].reverse().filter(p=>saved.includes(p.repo)):issue?.items??[]
+  const shown=total.filter(p=>filter==='all'||p.lane===filter)
+  const selected=shown.find(p=>p.repo===bookmarks[day])??(demo&&filter==='all'&&day===today?shown[2]:undefined)??shown[0]
+  const open=!phone||expanded
+  const current=panel==='search'||panel==='past'?panel:kept?'kept':day===today?'today':'past'
+  const fresh=!kept&&!issue
+  const paused=!demo&&state.timerPaused&&state.prefs.auto
+  const focusRow=()=>stage.current?.querySelector<HTMLElement>('.here>button')
+  const head=(kind:Panel)=>document.querySelector<HTMLButtonElement>('[data-tool="'+kind+'"]')
+
+  useLayoutEffect(()=>{
+    function resize(){interrupt();setPhone(mobile.matches);expand(true)}
+    mobile.addEventListener('change',resize)
+    return ()=>mobile.removeEventListener('change',resize)
+  },[])
+  useLayoutEffect(()=>{
+    const margin=document.getElementById('margin'),index=document.getElementById('index')!
+    const article=document.getElementById('article')
+    if(!margin||!article)return
+    function arrange(){
+      const space=Math.min(index.offsetHeight,stage.current!.clientHeight-32)-article!.offsetHeight
+      const pos=shown.length>1&&shown.length<=5?shown.indexOf(selected)/(shown.length-1):0
+      margin!.style.paddingTop=Math.max(0,space)*pos+'px'
+    }
+    arrange()
+    const observer=new ResizeObserver(arrange)
+    for(const el of [index,article,stage.current!])observer.observe(el)
+    return ()=>observer.disconnect()
+  },[phone,panel,selected,shown.length,filter,view])
+
+  function back(){
+    interrupt()
+    flushSync(()=>setPanel(undefined))
+    stage.current!.scrollTop=returnY.current
+    const trigger=opener.current
+    const visible=(el:HTMLElement|null|undefined)=>el&&el.getBoundingClientRect().top>=0&&el.getBoundingClientRect().bottom<=innerHeight
+    const row=focusRow()
+    const target=visible(trigger)?trigger:visible(row)?row:stage.current
+    target?.focus({preventScroll:true})
   }
-  const notice=error||(!demo&&fresh?state.lastError:'')
-  const empty=<div className="empty"><Inbox size={36}/><h2>{search||filter!=='all'?'没有匹配的项目':tab===2?'还没有收藏':'还没有往期日报'}</h2>
-    <button className="secondary" onClick={()=>{if(filter!=='all'||search){choose('all');query('')}else go(0)}}>{search||filter!=='all'?'清除筛选':'看看今日精选'}</button></div>
+  function pop(kind:Panel){
+    if(kind===panel)return back()
+    interrupt()
+    if(!panel)returnY.current=stage.current!.scrollTop
+    opener.current=head(kind)
+    stage.current!.scrollTop=0
+    setPanel(kind)
+  }
+  function tool(kind:Panel){
+    return {'data-tool':kind,'aria-controls':panel===kind?'desk':undefined,'aria-expanded':panel===kind,onClick:()=>pop(kind)}
+  }
+  function choose(lane:Filter){
+    interrupt()
+    flushSync(()=>{setPanel(undefined);setFilter(lane);expand(true)})
+    stage.current!.scrollTop=0
+    head('lane')?.focus({preventScroll:true})
+  }
+  function locate(scroll=true){
+    const row=focusRow()
+    if(!row)return
+    row.focus({preventScroll:true})
+    if(!scroll)return
+    if(phone)stage.current!.scrollTop+=row.getBoundingClientRect().top-18
+    else row.scrollIntoView({block:'nearest'})
+  }
+  function visit(target:string,repo?:string){
+    interrupt()
+    flushSync(()=>{
+      setPanel(undefined);setFilter('all');expand(true)
+      setView(target===today?'today':target)
+      if(repo)remember({...bookmarks,[target]:repo})
+    })
+    stage.current!.scrollTop=0
+    if(focusRow())locate(!!repo)
+    else stage.current!.querySelector<HTMLElement>('nav [aria-current]')?.focus({preventScroll:true})
+  }
+  function pick(p:Project,keys=false){
+    if(!panel&&p===selected&&!phone)return
+    const animate=startTurn(keys||!!panel,phone)
+    flushSync(()=>{
+      remember({...bookmarks,[day]:p.repo})
+      expand(!!panel||keys||p!==selected||!open)
+      setPanel(undefined)
+    })
+    locate()
+    const article=document.getElementById('article'),row=focusRow()
+    if(animate&&article&&row)turn(article,row,phone)
+  }
+  async function save(){
+    if(!selected)return
+    const next=shown[shown.indexOf(selected)+1]??shown[shown.indexOf(selected)-1]
+    if(await toggleSave(selected,state,act)&&kept){
+      if(next)remember(prev=>({...prev,kept:next.repo}))
+      requestAnimationFrame(()=>{if(!document.querySelector('dialog[open],#desk')){
+        if(focusRow())locate()
+        else document.querySelector<HTMLElement>('.empty button')?.focus()
+      }})
+    }
+  }
+  async function generate(){
+    if(await act({action:'generate'},'今日星选已生成'))visit('today')
+  }
+  function settings(){fail('');modal('settings')}
+  function reset(){remember({});search('');visit('today')}
+  useEffect(()=>{
+    function keyboard(e:KeyboardEvent){
+      if(dialog||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.defaultPrevented)return
+      const key=e.key.toLowerCase()
+      if(key==='escape'){
+        if(panel)back()
+        else if(filter!=='all')choose('all')
+        return
+      }
+      if(e.target instanceof HTMLInputElement)return
+      if(key==='/'||key==='?'){e.preventDefault();pop(key==='/'?'search':'help');return}
+      if(panel||!selected)return
+      if(key==='s'&&!e.repeat&&open){e.preventDefault();void save();return}
+      if(['arrowup','arrowdown','j','k'].includes(key)){
+        e.preventDefault()
+        const delta=key==='j'||key==='arrowdown'?1:-1
+        pick(shown[(shown.indexOf(selected)+delta+shown.length)%shown.length],true)
+      }
+      if(key==='enter'&&!phone&&(e.target===document.body||e.target===focusRow())){
+        e.preventDefault()
+        window.open('https://github.com/'+selected.repo,'_blank','noopener,noreferrer')
+      }
+    }
+    document.addEventListener('keydown',keyboard)
+    return ()=>document.removeEventListener('keydown',keyboard)
+  })
+  const article=selected&&open&&!panel?<Article day={issue?.day} p={selected} {...{state,act,busy,phone,save}}/>:null
+  const active=(key:string)=>current===key?'page' as const:undefined
   return <>
-    <header><div className="wrap top">
-      <button className="brand" aria-label="StarDaily 首页" onClick={()=>go(0)}><i/>StarDaily</button>
-      <nav>{tabs.map((t,n)=>{const Icon=icons[n];return <button key={t} aria-current={tab===n?'page':undefined} onClick={()=>go(n)}><Icon size={17}/>{t}{n===2&&!!saved.length&&<small>{saved.length}</small>}</button>})}</nav>
-      <div className="settings">
-        <button className={'mode '+mode} onClick={()=>modal('about')}><i/>{demo?'演示模式':'本地模式'}<ChevronDown size={13}/></button>
-        <button className="prefs" onClick={settingsDialog} aria-label={demo?'演示设置':'偏好设置'} title={demo?'演示设置':'偏好设置'}><SlidersHorizontal size={18}/><span>设置</span></button>
-      </div>
-    </div></header>
-    <main className="wrap">
-      <section className="hero">
-        <div className="edition"><i/>{tab===2?'BOOKMARKS':listing?'ARCHIVE':'VOL. '+number(volume)}</div>
-        <h1>{heading}<span>✦</span></h1>
-        <div className="date">{tab===2?<><BookMarked size={16}/>收藏了 {total.length} 个项目</>:listing?<><Archive size={16}/>共归档 {issues.length} 期</>:<><CalendarDays size={16}/>{dateName(issue?.day??state.today)}</>}</div>
-      </section>
-      {notice&&!dialog&&<p className="alert" role="alert">{notice}</p>}
-      {!demo&&state.timerPaused&&state.prefs.auto&&<p className="alert">本次从演示启动，定时生成已暂停。可手动生成，或在偏好设置中保存以恢复定时。</p>}
-      {fresh?<section className="empty setup">
-        <Sparkles size={32}/><h2>从你的第一期开始</h2>
-        <p>选择关注方向，生成五个项目。仅向 GitHub 发送启用的公开搜索词。</p>
-        <div className="keywords">{state.prefs.directions.filter(d=>d.priority!=='暂停').map(d=><span key={d.keyword}>{d.keyword}</span>)}</div>
-        <div className="cta"><button className="secondary" onClick={settingsDialog}><SlidersHorizontal size={16}/>调整方向</button>
-        <button className="primary" disabled={!!busy} onClick={gen}>{busy?<><LoaderCircle className="spin" size={16}/>正在检索 GitHub…</>:<><Sparkles size={16}/>生成今日日报</>}</button></div>
-        <a className="subtle" href="/demo">先看演示 <ArrowRight size={15}/></a>
-      </section>:<>
-        {detail&&<button className="back" onClick={()=>go(1)}><ChevronLeft size={16}/>返回往期日报</button>}
-        <div className="toolbar">
-          {!listing&&<div className="filters">{(['all','focus','workflow','explore'] as const).map(k=><button key={k} aria-pressed={filter===k} onClick={()=>choose(k)}>{k==='all'?'全部':lanes[k]} <span>{k==='all'?total.length:total.filter(p=>p.lane===k).length}</span></button>)}</div>}
-          <div className="tools">
-            {(searching||listing||tab===2)?<label className="search"><Search size={17}/><input autoFocus={searching} value={search} onChange={e=>query(e.target.value)} placeholder={listing?'搜索日期或项目':'搜索项目'} aria-label="搜索项目" onKeyDown={e=>{if(e.key==='Escape'){query('');showSearch(false)}}}/>
-              {(search||searching)&&<button className="icon" aria-label="清空搜索" onClick={()=>{query('');showSearch(false)}}><X size={15}/></button>}</label>:
-              <button className="icon find" aria-label="搜索本期" onClick={()=>showSearch(true)}><Search size={18}/></button>}
-            {issue&&<button className="export" aria-label="导出日报" title="下载本期 Markdown" onClick={()=>download(issue)}><Download size={16}/>导出日报</button>}
-          </div>
-        </div>
-        <section className="list">{listing?(archive.length?archive.map(i=><button className="archive" key={i.day} onClick={()=>go(1,i.day)}>
-          <span className="edition">VOL. {number(issues.length-issues.indexOf(i))}</span><div><strong>{dateName(i.day)}</strong><p>{i.items.map(p=>p.repo.split('/')[1]).join('  ·  ')}</p></div><ChevronRight size={18}/></button>):empty):
-          (shown.length?shown.map(p=><Card key={p.repo} p={p} state={state} act={act} busy={busy}/>):empty)}
-        </section>
-      </>}
-      <footer><span>StarDaily　/　v0.1.0</span>{demo?<button onClick={()=>modal('about')}>{offline?'演示数据 · 非实时统计':'演示数据 · 进入本地模式'}{!offline&&<ArrowRight size={14}/>}</button>:<a href="/demo">查看离线演示</a>}</footer>
-    </main>
-    {toast&&<div className="toast" role="status"><Check size={16}/>{toast}</div>}
-    {dialog&&<dialog ref={ref} onCancel={()=>modal('')} onClick={e=>{if(e.target===ref.current)modal('')}}>
-      <div className="sheet">
-        <div className="dialogTitle"><h2>{dialog==='settings'?'偏好设置':dialog==='reset'?'重置演示记录？':demo?'离线演示':'本地模式'}</h2>
-          <button className="icon" aria-label="关闭" onClick={()=>modal('')}><X size={19}/></button></div>
-        {dialog==='settings'&&prefs?<form onSubmit={async e=>{
+    <div id="stage" className="note" ref={stage} tabIndex={-1}>
+      <div id="page" className={panel?'reading-tools':''} onClickCapture={e=>{
+        // Inline expansion moves other controls under the finger. Ignore a second tap
+        // at the same spot only when it would activate a different control.
+        const event=e.nativeEvent
+        if(!phone||!event.detail||!('pointerType' in event)||event.pointerType!=='touch')return
+        const target=event.target as HTMLElement
+        const previous=touch.current
+        const {clientX:x,clientY:y,timeStamp:time}=event
+        if(previous&&time-previous.time<320&&Math.hypot(previous.x-x,previous.y-y)<14&&!previous.row.contains(target)){
           e.preventDefault()
-          try{const next=settings(prefs);if(await act({action:'prefs',prefs:next},'偏好已保存'))modal('')}
-          catch(e){fail((e as Error).message)}
-        }}>
-          <p>每行一个英文关键词。仅启用的词会用于 GitHub 搜索，请勿填写私人信息。修改会在下次生成时生效。</p>
-          <div className="directions">{prefs.directions.map((d,i)=><div key={i} className="direction">
-            <input aria-label={'关键词 '+(i+1)} value={d.keyword} maxLength={36} onChange={e=>patch(i,{keyword:e.target.value})}/>
-            <select aria-label={'类型 '+(i+1)} value={d.lane} onChange={e=>patch(i,{lane:e.target.value as Lane})}>{Object.entries(lanes).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select>
-            <select aria-label={'优先级 '+(i+1)} value={d.priority} onChange={e=>patch(i,{priority:e.target.value as Direction['priority']})}>{['优先','关注','暂停'].map(t=><option key={t}>{t}</option>)}</select>
-            <button type="button" className="icon" aria-label={'移除方向 '+(i+1)} disabled={prefs.directions.length===1} onClick={()=>edit({...prefs,directions:prefs.directions.filter((_,j)=>j!==i)})}><Trash2 size={15}/></button></div>)}</div>
-          <button type="button" className="add" disabled={prefs.directions.length>=6} onClick={()=>edit({...prefs,directions:[...prefs.directions,{keyword:'',priority:'关注',lane:'focus'}]})}><Plus size={16}/>添加方向</button>
-          <div className="auto"><label><input type="checkbox" checked={prefs.auto} onChange={e=>edit({...prefs,auto:e.target.checked})}/>定时生成</label><input type="time" aria-label="本地生成时间" value={prefs.time} onChange={e=>edit({...prefs,time:e.target.value})} disabled={!prefs.auto}/></div>
-          <small>{state.timerPaused?'本次从演示启动。勾选并保存后恢复定时，若今天已到点且尚未生成日报，将在一分钟内查询 GitHub。':'仅在本地服务运行时生效。按本机时间每天一次，错过时会在启动后补当天。'}</small>
-          {error&&<p className="alert">{error}</p>}
-          <div className="cta"><button type="button" className="secondary" onClick={()=>modal('')}>取消</button><button className="primary" disabled={!!busy}>保存设置</button></div>
-        </form>:dialog==='reset'?<><p>将恢复三期样例，清空演示收藏和反馈。你自己生成的日报不受影响。</p>
-          <div className="cta"><button className="secondary" onClick={()=>modal('about')}>取消</button><button className="primary" onClick={async()=>{if(await act({action:'reset'},'演示已重置')){go(0);modal('')}}}>确认重置</button></div></>:
-        demo?<><p>这里有三期示例，星数和许可是示例快照。可试用筛选、收藏、反馈和导出。打开仓库链接会前往 GitHub。</p>
-          <p>{offline?'单文件预览中的操作只保留到页面刷新。运行项目后可自选方向并生成真实日报。':state.timerPaused?'演示记录单独保存。本次启动已暂停本地定时。进入本地模式后可手动生成，或在偏好设置中开启并保存定时。':'演示记录单独保存。打开这个页面不会暂停已在运行的本地定时任务。'}</p>
-          <div className="cta"><button className="secondary" onClick={()=>modal('reset')}><RotateCcw size={15}/>重置演示</button>
-            {offline?<button className="primary" onClick={()=>modal('')}>继续体验</button>:<a href="/local" className="primary">进入本地模式<ArrowRight size={16}/></a>}</div></>:
-          <><p>日报、收藏和偏好保存在这台电脑。生成日报和检查项目状态时请求 GitHub 公开接口。{state.timerPaused?'本次从演示启动，定时已暂停。':state.prefs.auto?'已开启定时生成。':'当前为手动生成。'}</p>
-          <div className="cta"><a className="secondary" href="/demo">切换到演示</a><button className="primary" onClick={settingsDialog}>偏好设置</button></div></>}
+          e.stopPropagation()
+          previous.row.focus({preventScroll:true})
+          return
+        }
+        const row=target.closest<HTMLElement>('.item>button')
+        touch.current=row?{x,y,time,row}:null
+      }}>
+        <header>
+          <h1><button onClick={()=>visit('today')}>StarDaily</button></h1>
+          <nav aria-label="阅读">
+            <button aria-current={active('today')} onClick={()=>visit('today')}>今日</button>
+            <button aria-current={active('past')} {...tool('past')}>往期</button>
+            <button aria-current={active('kept')} onClick={()=>visit('kept')}>收藏</button>
+            <button aria-current={active('search')} {...tool('search')}>搜索</button>
+            <button id="lamp" aria-label={theme.dark?'开灯，切换到亮色':'关灯，切换到暗色'}
+              onMouseDown={e=>{if(document.activeElement instanceof HTMLInputElement)e.preventDefault()}}
+              onClick={theme.toggle}>{theme.dark?'开灯':'关灯'}</button>
+          </nav>
+        </header>
+        <div id="mast">
+          <div className="dateline">{kept?'收藏的 '+total.length+' 个项目':<>
+            <time dateTime={day}>{day?.replaceAll('-','.')}</time>
+            {volume&&<span>第 {volume} 期</span>}
+          </>}</div>
+          {!fresh&&<button {...tool('lane')} aria-label={'筛选项目，当前'+filters[filter]}>{filters[filter]}</button>}
+        </div>
+        <Woodcut dark={theme.dark}/>
+        <main id="index" aria-label="项目选读">
+          {paused&&<p className="pause">本次从演示启动，定时已暂停。可在偏好设置中保存以恢复。</p>}
+          {fresh?<section className="empty setup">
+            <h2>{issues.length?'今天的日报还没生成':'从你的第一期开始'}</h2>
+            <p>选好关注方向，从 GitHub 找五个项目。只发送启用的公开搜索词。</p>
+            <p className="keywords">{state.prefs.directions.filter(d=>d.priority!=='暂停').map(d=><span key={d.keyword}>{d.keyword}</span>)}</p>
+            {state.lastError&&!error&&<p className="alert" role="alert">{state.lastError}</p>}
+            <div className="cta"><button onClick={settings}>调整方向</button>
+              <button className="primary" disabled={!!busy} onClick={generate}>{busy==='generate'?'正在检索 GitHub…':'生成今日日报'}</button>
+            </div>
+            <a href="/demo">先看演示</a>
+          </section>:shown.length?shown.map(p=>{
+            const here=selected===p&&open
+            return <div className={'item'+(here?' here':'')} key={p.repo}>
+              <button aria-current={here||undefined} aria-controls={here&&article?'article':undefined}
+                aria-expanded={phone?here:undefined} onClick={e=>pick(p,!e.detail)} title={p.repo}>
+                <span className="name">{shortTitle(p)}</span><span className="brief" dir="auto">{brief(p)}</span>
+              </button>
+              {phone&&here&&article}
+            </div>
+          }):<div className="empty">
+            <p>{total.length?'这里没有符合筛选的项目。':'还没有收藏。在项目说明里点「收藏」就能留到这里。'}</p>
+            {total.length?<button onClick={()=>choose('all')}>查看全部项目</button>:<button onClick={()=>visit('today')}>去看今日精选</button>}
+          </div>}
+        </main>
+        {panel?<Desk key={panel} {...{panel,issues,selected,back,visit,query,search,filter,total,choose}} day={issue?.day}
+          label={selected&&open?' '+shortTitle(selected):'列表'}/>:!phone&&<aside id="margin" aria-label="项目说明" aria-live="polite">{article}</aside>}
+        <footer>
+          {issue&&<button onClick={()=>download(issue)}>导出本期</button>}
+          <button {...tool('help')}>快捷键</button>
+          {!demo&&<button onClick={settings}>偏好设置</button>}
+          <button className="mode" onClick={()=>{fail('');modal('about')}}>{offline?'离线演示':demo?'演示模式':'本地模式'}</button>
+          {demo&&<span>{offline?'样例数据，刷新后重置收藏与反馈':'样例数据，记录单独保存'}</span>}
+        </footer>
       </div>
-    </dialog>}
+    </div>
+    {!dialog&&error?<div id="status" role="alert">{error} <button onClick={()=>{fail('');void refresh()}}>重新连接</button><button onClick={()=>fail('')}>关闭</button></div>:
+      <div id="status" role="status">{busy==='check'?'正在检查维护状态…':toast}</div>}
+    {dialog&&<Settings {...{dialog,state,act,busy,error,fail,modal,reset}} close={()=>{fail('');modal()}}/>}
   </>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+document.addEventListener('DOMContentLoaded',()=>createRoot(document.getElementById('root')!).render(<App/>))

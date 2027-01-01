@@ -1,5 +1,5 @@
 import type { Direction, Project, Health, Snapshot, Issue } from './types.ts'
-import { isRepo, localDay } from './types.ts'
+import { excerpt, isRepo, localDay } from './types.ts'
 import { selectFive } from './select.ts'
 
 type Repo = {
@@ -16,7 +16,7 @@ async function request(path:string,transport:Requester,signal?:AbortSignal) {
   let response:Response
   try{
     response=await transport('https://api.github.com'+path,{
-      headers:{Accept:'application/vnd.github+json','User-Agent':'StarDaily-Local/0.1'},
+      headers:{Accept:'application/vnd.github+json','User-Agent':'StarDaily-Local/0.2.0'},
       redirect:'error',signal:signal?AbortSignal.any([abort,signal]):abort
     })
   } catch {throw new PublicError('连接 GitHub 失败，请检查网络后重试。已保存的日报可离线阅读。')}
@@ -32,7 +32,8 @@ export function candidate(r:Repo,d:Direction):Project|null {
   const topics=Array.isArray(r.topics)?r.topics.filter(t=>typeof t==='string' && /^[a-z\d-]{1,50}$/i.test(t)):[]
   const matches=topics.includes(d.keyword)
   const topic=topics.find(t=>t!==d.keyword && t!==r.language?.toLowerCase() && !['opensource','open-source','awesome','hacktoberfest','library'].includes(t)) || r.full_name.split('/')[1]
-  const summary=String(r.description||'项目暂无简介，请查看仓库说明。').replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]+/g,' ').slice(0,240)
+  const description=String(r.description||'').replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]+/g,' ').trim()
+  const summary=excerpt(description,240)||'项目暂无简介，请查看仓库说明。'
   return {repo:r.full_name,topic,keyword:d.keyword,lane:d.lane,license:id!,stars:r.stargazers_count,summary,
     lang:r.language||'未标注',pushed:r.pushed_at.slice(0,10),stale:stale(r.pushed_at),
     reason:(matches?'仓库标签包含':'仓库搜索匹配')+'「'+d.keyword+'」，属于你的'+(d.priority==='优先'?'优先':'关注')+'方向。'+

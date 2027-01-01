@@ -18,7 +18,8 @@ export async function request(action?:Record<string,unknown>):Promise<Snapshot> 
   let response
   try{ response=await fetch('/api/'+mode,action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(action)}:{}) }
   catch{throw new Error('本地服务未连接，请重新启动 StarDaily。')}
-  const payload=await response.json()
+  const payload=await response.json().catch(()=>{throw new Error('本地服务响应异常，请重新连接。')})
   if(!response.ok)throw new Error(payload.error||'请求未完成。')
+  if(payload?.mode!==mode||!Array.isArray(payload.issues))throw new Error('本地服务响应异常，请重新连接。')
   return payload
 }
